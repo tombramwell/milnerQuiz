@@ -3,8 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { PLAYERS, ALIASES } from "@/data/milnerPlayers";
 
-const TOTAL_TIME = 600;
-
 const normalize = (str) =>
   str
     .toLowerCase()
@@ -37,7 +35,7 @@ export default function MilnerQuiz() {
       if (!map[surname]) {
         map[surname] = p.normalized;
       } else {
-        map[surname] = null; // ambiguous → disable
+        map[surname] = null; // ambiguous → disable surname
       }
     });
     return map;
@@ -45,7 +43,6 @@ export default function MilnerQuiz() {
 
   const [input, setInput] = useState("");
   const [found, setFound] = useState(new Set());
-  const [timeLeft, setTimeLeft] = useState(TOTAL_TIME);
   const [gameOver, setGameOver] = useState(false);
   const [bestScore, setBestScore] = useState(0);
   const [feedback, setFeedback] = useState(null);
@@ -56,24 +53,6 @@ export default function MilnerQuiz() {
     const stored = localStorage.getItem("milnerBest");
     if (stored) setBestScore(Number(stored));
   }, []);
-
-  /* Timer */
-  useEffect(() => {
-    if (gameOver) return;
-
-    const timer = setInterval(() => {
-      setTimeLeft((t) => {
-        if (t <= 1) {
-          clearInterval(timer);
-          setGameOver(true);
-          return 0;
-        }
-        return t - 1;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [gameOver]);
 
   /* Auto-clear feedback */
   useEffect(() => {
@@ -110,7 +89,12 @@ export default function MilnerQuiz() {
     setInput("");
   };
 
-  /* Save best score */
+  const handleGiveUp = () => {
+    setGameOver(true);
+    setFeedback(null);
+  };
+
+  /* Save best score on finish */
   useEffect(() => {
     if (gameOver && found.size > bestScore) {
       localStorage.setItem("milnerBest", found.size);
@@ -124,27 +108,34 @@ export default function MilnerQuiz() {
 
   return (
     <div className="quiz">
-      <h1>James Milner Premier League Teammates</h1>
+      <h1>The Nicky Apples quest for 150</h1>
 
       <div className="stats">
         <span>Score: {found.size} / {PLAYERS.length}</span>
-        <span>
-          Time: {Math.floor(timeLeft / 60)}:
-          {String(timeLeft % 60).padStart(2, "0")}
-        </span>
         <span>Best: {bestScore}</span>
       </div>
 
       {!gameOver && (
-        <form onSubmit={handleSubmit}>
-          <input
-            autoFocus
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Type a teammate…"
-            className={`answer-input ${feedback ?? ""}`}
-          />
-        </form>
+        <>
+          <form onSubmit={handleSubmit}>
+            <input
+              autoFocus
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Type a teammate…"
+              className={`answer-input ${feedback ?? ""}`}
+            />
+          </form>
+
+          <button
+            onClick={handleGiveUp}
+            className="give-up"
+            type="button"
+            style={{marginTop: "1rem"}}
+          >
+            Give Up
+          </button>
+        </>
       )}
 
       {feedback === "correct" && <p className="feedback correct">Correct!</p>}
@@ -155,13 +146,13 @@ export default function MilnerQuiz() {
 
       {gameOver && (
         <>
-          <h2>Time’s up!</h2>
+          <h2>Game over</h2>
           <p>
             You got {found.size} out of {PLAYERS.length}
           </p>
 
-          <details>
-            <summary>Show missed answers ({missed.length})</summary>
+          <details open>
+            <summary>Missed answers ({missed.length})</summary>
             <ul>
               {missed.map((p) => (
                 <li key={p.original}>{p.original}</li>
